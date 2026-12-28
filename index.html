@@ -207,16 +207,16 @@ const HF = 'https://huggingface.co/mradermacher/';
 const MODELLER = [
   { id: 'hafif', ad: 'Hafif', boyut: 528e6, not: 'iPhone’lar ve çoğu telefon için. Kısa sohbet ve metinlerde iyi, bilgide sık yanılır.',
     url: HF + 'Huihui-Qwen3.5-0.8B-abliterated-GGUF/resolve/main/Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M.gguf' },
-  { id: 'guclu', ad: 'Güçlü', boyut: 1.27e9, not: 'En az 8 GB bellekli Android telefonlar için. Daha akıllı, daha yavaş.',
+  { id: 'orta', ad: 'Orta', boyut: 806e6, not: 'Galaxy A13 gibi 4-6 GB bellekli Android telefonlar için. 1 milyar parametre.', url: 'https://huggingface.co/mlabonne/gemma-3-1b-it-abliterated-v2-GGUF/resolve/main/gemma-3-1b-it-abliterated-v2.q4_k_m.gguf' }, { id: 'guclu', ad: 'Güçlü', boyut: 1.27e9, not: 'En az 8 GB bellekli Android telefonlar için. Daha akıllı, daha yavaş.',
     url: HF + 'Huihui-Qwen3.5-2B-abliterated-GGUF/resolve/main/Huihui-Qwen3.5-2B-abliterated.Q4_K_M.gguf' },
 ];
-const TALIMAT = 'Adın Kuytu. Kullanıcının dilinde, açık ve doğal cevap ver. Kısa tut, ahlak dersi verme. Bilmediğin şeyi uydurma, bilmediğini söyle.';
+const TALIMAT = 'Sen Türkçe konuşan, yardımsever bir asistansın.';
 
 const $ = id => document.getElementById(id);
 const oku = (k, v) => { try { return JSON.parse(localStorage.getItem('kuytu.' + k)) ?? v } catch { return v } };
 const koy = (k, v) => { try { localStorage.setItem('kuytu.' + k, JSON.stringify(v)); return true } catch { return false } };
 const iPhone = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const anaEkran = navigator.standalone || matchMedia('(display-mode:standalone)').matches;
+const DAR = iPhone || !(navigator.deviceMemory >= 8); const anaEkran = navigator.standalone || matchMedia('(display-mode:standalone)').matches;
 const mb = b => b >= 1e9 ? (b / 1e9).toFixed(2).replace('.', ',') + ' GB' : Math.round(b / 1e6) + ' MB';
 
 /* iPhone klavyesi sayfayı küçültmez, yüksekliği biz izleriz */
@@ -244,7 +244,7 @@ function uyandir() {
     if (!kayit) throw Object.assign(new Error('Model bulunamadı'), { yok: true });
     koy('yukleme', 1);            // sayfa çökerse bir sonraki açılışta bunu görürüz
     try {
-      await m.loadModel(kayit, { n_ctx: iPhone ? 2048 : 4096, n_batch: 256, n_ubatch: 256, n_parallel: 1, n_gpu_layers: oku('gpu', false) ? 999 : 0, warmup: false });
+      await m.loadModel(kayit, { n_ctx: DAR ? 2048 : 4096, n_batch: 128, n_ubatch: 128, n_parallel: 1, n_gpu_layers: oku('gpu', false) ? 999 : 0, warmup: false });
       hazir = true;
     } finally { koy('yukleme', 0) }
   })().catch(e => { yukleniyor = null; throw e });
@@ -271,7 +271,7 @@ function kurulumBosta() {
 function kurulumGoster() {
   $('sohbet').hidden = true; $('kurulum').hidden = false;
   ekleModu = iPhone && !anaEkran && !oku('eklemeden', false);   // Safari sekmesindeyiz: önce Ana Ekran
-  if (!seciliId) seciliId = !iPhone && navigator.deviceMemory >= 8 ? 'guclu' : 'hafif';
+  if (!seciliId) seciliId = iPhone ? 'hafif' : navigator.deviceMemory >= 8 ? 'guclu' : 'orta';
   $('secim').replaceChildren(...MODELLER.map(m => {
     const l = document.createElement('label');
     l.innerHTML = `<input type="radio" name="model" value="${m.id}"><b>${m.ad}</b><i>${mb(m.boyut)}</i><small>${m.not}</small>`;
@@ -418,7 +418,7 @@ const dibe = zorla => { if (zorla || dipte) { akis.scrollTop = akis.scrollHeight
 
 /* Bağlama sığacak kadar son mesajı al; Türkçede bir parça kabaca 2,5 harf */
 function baglam(s) {
-  const tavan = ((iPhone ? 2048 : 4096) - 700) * 2.5, sis = oku('talimat', TALIMAT).slice(0, 1500), g = [];
+  const tavan = ((DAR ? 2048 : 4096) - 700) * 2.5, sis = oku('talimat', TALIMAT).slice(0, 1500), g = [];
   let n = sis.length;
   const gecmis = s.m.filter(m => m.t);
   for (let i = gecmis.length - 1; i >= 0; i--) {
